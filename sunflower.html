@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>для тебя</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>html,body{margin:0;height:100%;background:#000;overflow:hidden}canvas{position:fixed;inset:0;width:100%;height:100%}#glow{filter:blur(6px);opacity:.9}</style>
+</head><body><canvas id="glow"></canvas><canvas id="c"></canvas>
+<script>
+const WORD="для•тебя•"; // свой текст
+const F={'layers': [[20, 1.05, 0.1], [18, 0.9, 0.3]], 'pal': ['#7a4a00', '#b06f00', '#e09600', '#ffb800', '#ffd21f', '#fff08a'], 'center': ['#6b3a12', '#3d1f08'], 'wid': 0.15, 'cup': 0.6, 'curve': -0.15, 'pitch': 0.8, 'disc': 0.42, 'turn': 0.17, 'lift': 0.04};
+const tg=window.Telegram?.WebApp;tg?.ready();tg?.expand();tg?.setHeaderColor?.('#000000');
+const c=document.getElementById('c'),g=c.getContext('2d'),gl=document.getElementById('glow'),gg=gl.getContext('2d');
+const CW=5.2,CH=7.4,PAL=[...F.pal,...F.center];
+let W,H,cols,rows,z,col,t0=null;
+function resize(){const d=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;
+  for(const el of [c,gl]){el.width=W*d;el.height=H*d;el.getContext('2d').setTransform(d,0,0,d,0,0)}
+  cols=Math.ceil(W/CW);rows=Math.ceil(H/CH);z=new Float32Array(cols*rows);col=new Int8Array(cols*rows)}
+addEventListener('resize',resize);resize();
+const ease=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x)};
+function put(x,y,d,k){const i=Math.floor(x/CW),j=Math.floor(y/CH);if(i<0||j<0||i>=cols||j>=rows)return;const n=j*cols+i;if(d>z[n]){z[n]=d;col[n]=k}}
+function point(phi,len,tilt,u,v){
+  const r=u*len,w=v*len*F.wid*Math.pow(Math.sin(Math.PI*(u*.86+.07)),.6),el=tilt+(u-.5)*F.curve,rad=r*Math.cos(el);
+  return [Math.cos(phi)*rad-Math.sin(phi)*w,r*Math.sin(el)+w*w*F.cup/len,Math.sin(phi)*rad+Math.cos(phi)*w];
+}
+function frame(ms){
+  if(t0===null)t0=ms;
+  const t=((ms-t0)/1000)%15,bloom=ease((t-.3)/4.5),yaw=t*.35;
+  const cy=Math.cos(yaw),sy=Math.sin(yaw),cp=Math.cos(F.pitch),sp=Math.sin(F.pitch);
+  const S=Math.min(W*.44,H*.3)*(.3+.7*bloom),X=W/2+Math.sin(t*1.1)*5,Y=H*.52;
+  z.fill(-1e9);col.fill(-1);
+  const view=([x,y,q])=>{const a=x*cy-q*sy,b=x*sy+q*cy;return [a,y*cp-b*sp,y*sp+b*cp]};
+  F.layers.forEach(([k,len,open],L)=>{
+    const tilt=1.45+(open-1.45)*bloom;
+    for(let i=0;i<k;i++){const phi=6.283*i/k+L*F.turn;
+      for(let a=1;a<=30;a++){const u=a/30;
+        for(let b=-10;b<=10;b++){const v=b/10;
+          const p=view(point(phi,len,tilt,u,v)),q=view(point(phi,len,tilt,u+.03,v)),r=view(point(phi,len,tilt,u,v+.05));
+          const A=[q[0]-p[0],q[1]-p[1],q[2]-p[2]],B=[r[0]-p[0],r[1]-p[1],r[2]-p[2]];
+          let nx=A[1]*B[2]-A[2]*B[1],ny=A[2]*B[0]-A[0]*B[2],nz=A[0]*B[1]-A[1]*B[0];
+          const m=Math.hypot(nx,ny,nz)||1;if(nz<0){nx=-nx;ny=-ny;nz=-nz}
+          let s=Math.max(0,(-.45*nx+.6*ny+.66*nz)/m);
+          s=s*s*.7+u*.28+(Math.abs(v)>.85?.2:0);
+          put(X+p[0]*S,Y-p[1]*S,p[2],Math.min(5,Math.floor(s*5.5)));
+        }}
+    }
+  });
+  if(F.disc)for(let a=0;a<420;a++){const rr=Math.sqrt(a/420)*F.disc,p=view([Math.cos(a*2.4)*rr,F.lift+(F.disc-rr)*.3,Math.sin(a*2.4)*rr]);
+    put(X+p[0]*S,Y-p[1]*S,p[2]+.02,a%3?6:7)}
+  g.clearRect(0,0,W,H);g.font='bold 8.3px ui-monospace,Menlo,monospace';g.textBaseline='top';
+  const out=(t-12)/2.8;
+  for(let j=0;j<rows;j++)for(let i=0;i<cols;i++){const n=j*cols+i;if(col[n]<0)continue;
+    let x=i*CW,y=j*CH,al=1;
+    if(out>0){const h=Math.abs(Math.sin(i*12.9+j*78.2)*437.5)%1,e=ease(out*2-(1-i/cols)*.8-h*.3);x+=e*e*W*(.2+h*.4);y+=Math.sin(t*3+h*6)*e*30;al=1-e}
+    g.globalAlpha=al;g.fillStyle=PAL[col[n]];g.fillText(WORD[(i+j*3)%WORD.length],x,y);
+  }
+  g.globalAlpha=1;gg.clearRect(0,0,W,H);gg.drawImage(c,0,0,W,H);
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script></body></html>
